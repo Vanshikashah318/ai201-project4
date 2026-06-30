@@ -1,0 +1,11 @@
+# Secrets — never commit
+.env
+
+# Local runtime artifacts
+audit_log.db
+server.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
