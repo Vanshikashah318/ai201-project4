@@ -14,9 +14,12 @@ from pathlib import Path
 DB_PATH = Path(__file__).with_name("audit_log.db")
 
 # Columns surfaced by GET /log (text is omitted to keep the response compact).
+# `label_variant` is the short variant key (ai_generated / uncertain /
+# human_written); the full display text is generated on demand from it.
 _LOG_COLUMNS = (
     "content_id, creator_id, attribution, confidence, llm_score, "
-    "stylometric_score, label, status, appeal_reasoning, appealed_at, timestamp"
+    "stylometric_score, label_variant, status, appeal_reasoning, appealed_at, "
+    "timestamp"
 )
 
 
@@ -49,7 +52,7 @@ def init_db():
                 confidence        REAL NOT NULL,
                 llm_score         REAL NOT NULL,
                 stylometric_score REAL,
-                label             TEXT,
+                label_variant     TEXT,
                 status            TEXT NOT NULL,
                 appeal_reasoning  TEXT,
                 appealed_at       TEXT,
@@ -58,6 +61,7 @@ def init_db():
             """
         )
         # Backfill for databases created by earlier milestones.
+        _ensure_column(conn, "label_variant", "TEXT")
         _ensure_column(conn, "appeal_reasoning", "TEXT")
         _ensure_column(conn, "appealed_at", "TEXT")
 
@@ -69,13 +73,13 @@ def write_entry(entry):
             """
             INSERT INTO audit_log (
                 content_id, creator_id, text, attribution, confidence,
-                llm_score, stylometric_score, label, status, timestamp
+                llm_score, stylometric_score, label_variant, status, timestamp
             ) VALUES (
                 :content_id, :creator_id, :text, :attribution, :confidence,
-                :llm_score, :stylometric_score, :label, :status, :timestamp
+                :llm_score, :stylometric_score, :label_variant, :status, :timestamp
             )
             """,
-            {"stylometric_score": None, "label": None, **entry},
+            {"stylometric_score": None, "label_variant": None, **entry},
         )
 
 

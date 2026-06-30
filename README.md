@@ -44,9 +44,9 @@ POST /submit { text, creator_id }
         │
         ▼
   Audit logger (SQLite)  ─► content_id, creator_id, text, both signal
-        │                    scores, confidence, label, status, timestamp
+        │                    scores, confidence, label_variant, status, timestamp
         ▼
-  Response { content_id, attribution, confidence, label, signals, ... }
+  Response { content_id, attribution, confidence, label (text), label_variant, signals, ... }
 ```
 
 **Key decisions**
@@ -198,9 +198,17 @@ Actual output of that run:
 
 ## Transparency labels — the three variants
 
-The label returned by `/submit` **changes with the confidence score**. `{score}` is the AI-confidence percentage for the AI and Uncertain variants, and the **human-side** percentage for the Human variant. Exact text:
+The label returned by `/submit` **changes with the confidence score**. Each variant has a short **key** (`label_variant`, also what the audit log stores) and the full **display text** (the `label` field in the response). `{score}` is the AI-confidence percentage for the AI and Uncertain variants, and the **human-side** percentage for the Human variant.
 
-### High-confidence AI — `confidence ≥ 0.65`
+| Confidence band | `label_variant` key | Display text |
+|---|---|---|
+| ≥ 0.65 | `ai_generated` | ⚠️ AI-Generated Content Detected (below) |
+| 0.36 – 0.64 | `uncertain` | 🔍 Attribution Unclear (below) |
+| ≤ 0.35 | `human_written` | ✅ Appears Human-Written (below) |
+
+Exact display text for each:
+
+### High-confidence AI — `confidence ≥ 0.65` — variant key `ai_generated`
 
 ```
 ⚠️ AI-Generated Content Detected
@@ -208,7 +216,7 @@ Our system found patterns strongly associated with AI-generated writing in this 
 If you wrote this yourself, you can contest this decision — your appeal will be reviewed by a human.
 ```
 
-### Uncertain — `0.36 ≤ confidence ≤ 0.64`
+### Uncertain — `0.36 ≤ confidence ≤ 0.64` — variant key `uncertain`
 
 ```
 🔍 Attribution Unclear
@@ -216,7 +224,7 @@ Our system could not confidently determine whether this content was written by a
 If you believe this assessment is inaccurate, you can submit an appeal with additional context.
 ```
 
-### High-confidence human — `confidence ≤ 0.35`
+### High-confidence human — `confidence ≤ 0.35` — variant key `human_written`
 
 ```
 ✅ Appears Human-Written
@@ -242,7 +250,7 @@ Actual response:
 
 ```json
 {
-  "content_id": "2d95bcf9-b4c6-414e-9012-a5e8f7ce5203",
+  "content_id": "dcbf10e3-7910-4c8c-af6c-b17acffb266e",
   "status": "under_review",
   "message": "Your appeal has been received and will be reviewed by a human moderator."
 }
@@ -252,17 +260,17 @@ The matching audit-log entry afterward (note `status` and `appeal_reasoning`):
 
 ```json
 {
-  "content_id": "2d95bcf9-b4c6-414e-9012-a5e8f7ce5203",
+  "content_id": "dcbf10e3-7910-4c8c-af6c-b17acffb266e",
   "creator_id": "demo-human",
   "attribution": "likely_human",
   "confidence": 0.215,
   "llm_score": 0.2,
   "stylometric_score": 0.275,
-  "label": "human_written",
+  "label_variant": "human_written",
   "status": "under_review",
   "appeal_reasoning": "I wrote this myself from personal experience. I am a non-native English speaker and my writing style may appear more formal than typical.",
-  "appealed_at": "2026-06-30T11:06:50.835Z",
-  "timestamp": "2026-06-30T11:06:50.810Z"
+  "appealed_at": "2026-06-30T12:42:22.910Z",
+  "timestamp": "2026-06-30T12:42:22.900Z"
 }
 ```
 
@@ -321,23 +329,23 @@ Connection: close
 
 ## Audit log
 
-SQLite (`audit_log.db`). Every submission writes one structured row; an appeal updates that row in place. Each entry captures **timestamp, content_id, creator_id, attribution, confidence, both individual signal scores (`llm_score` + `stylometric_score`), label, status, and appeal fields**. `GET /log` returns the most recent entries (newest first), omitting the raw `text` to keep the response compact.
+SQLite (`audit_log.db`). Every submission writes one structured row; an appeal updates that row in place. Each entry captures **timestamp, content_id, creator_id, attribution, confidence, both individual signal scores (`llm_score` + `stylometric_score`), `label_variant`, status, and appeal fields**. `GET /log` returns the most recent entries (newest first), omitting the raw `text` to keep the response compact.
 
 Representative classified entry:
 
 ```json
 {
-  "content_id": "234174df-fdf7-4838-88d1-f182b6bea12e",
+  "content_id": "11250ad9-7af8-4b05-b11b-301bb4aa58b6",
   "creator_id": "demo-ai",
   "attribution": "likely_ai",
   "confidence": 0.8007,
   "llm_score": 0.9,
   "stylometric_score": 0.4037,
-  "label": "ai_generated",
+  "label_variant": "ai_generated",
   "status": "classified",
   "appeal_reasoning": null,
   "appealed_at": null,
-  "timestamp": "2026-06-30T11:06:50.303Z"
+  "timestamp": "2026-06-30T12:42:22.340Z"
 }
 ```
 

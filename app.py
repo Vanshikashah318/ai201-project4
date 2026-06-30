@@ -86,7 +86,7 @@ def submit():
             "confidence": confidence,
             "llm_score": groq_score,
             "stylometric_score": stylometric_score,
-            "label": label["variant"],  # store the compact variant key
+            "label_variant": label["variant"],  # short key; full text is in the response
             "status": "classified",
             "timestamp": timestamp,
         }
